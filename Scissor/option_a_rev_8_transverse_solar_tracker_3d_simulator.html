@@ -1,0 +1,1593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Option A Rev 8 — Transverse 590W Scissor-Gimbal Solar Tracker Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0b1120;
+      font-family: 'Inter', sans-serif;
+      color: #e2e8f0;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    #viewport { position: relative; flex: 1 1 auto; width: 100%; height: 100%; overflow: hidden; }
+    canvas { display: block; width: 100%; height: 100%; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    input[type="range"] { accent-color: #38bdf8; }
+  </style>
+</head>
+<body class="flex flex-col md:flex-row w-screen h-screen bg-slate-950 select-none">
+
+  <!-- LEFT CONTROL & TELEMETRY SIDEBAR -->
+  <aside class="w-full md:w-80 lg:w-96 flex-shrink-0 bg-slate-900/95 border-b md:border-b-0 md:border-r border-slate-800 flex flex-col max-h-[44vh] md:max-h-screen overflow-y-auto z-20">
+    <!-- Header -->
+    <div class="p-3.5 border-b border-slate-800 bg-slate-900 sticky top-0 z-10">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-sky-400">Option A Rev 8 (Transverse)</h1>
+          <p class="text-[11px] text-slate-400">Pitch-Inner / Roll-Outer • Direct-to-Truss</p>
+        </div>
+        <span id="statusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">TRACKING</span>
+      </div>
+    </div>
+
+    <div class="p-3.5 space-y-3.5">
+      <!-- MODE BUTTONS -->
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnAuto" class="p-2 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow hover:bg-sky-500 transition">Auto Track</button>
+        <button id="btnStow" class="p-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">Flat Stow (12.7")</button>
+        <button id="btnPlay" class="p-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">Play Sun Day</button>
+        <button id="btnManual" class="p-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition">Manual Control</button>
+      </div>
+
+      <!-- SOLAR TIME & PLAYBACK SPEED -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Solar Time (Jun 21)</span>
+          <span id="valTime" class="mono text-sky-300 font-semibold">10:30 AM</span>
+        </div>
+        <input id="sliderTime" type="range" min="6.0" max="19.0" step="0.05" value="10.5" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+        <div class="flex items-center justify-between text-[11px] pt-0.5">
+          <span class="text-slate-400">Day Speed</span>
+          <div class="flex gap-1">
+            <button data-speed="0.25" class="speed-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">0.25×</button>
+            <button data-speed="1" class="speed-btn px-2 py-0.5 rounded bg-sky-600 text-white border border-sky-500">1×</button>
+            <button data-speed="3" class="speed-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">3×</button>
+            <button data-speed="6" class="speed-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">6×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WIND SPEED & AUTO-STOW -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-400 font-medium">Wind Gust (Auto-Stow &ge;35 mph)</span>
+          <span id="valWind" class="mono text-emerald-300 font-semibold">10 mph</span>
+        </div>
+        <input id="sliderWind" type="range" min="0" max="55" step="1" value="10" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+      </div>
+
+      <!-- MANUAL SLIDERS -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-slate-300 font-semibold">Manual Pose Sliders</span>
+          <button id="btnZeroMan" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-sky-300 hover:bg-slate-700">Level 0°/0°</button>
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400">Pitch (&plusmn;36° N–S • LP38-150)</span>
+            <span id="valManPitch" class="mono text-slate-200">0.0°</span>
+          </div>
+          <input id="sliderPitch" type="range" min="-36" max="36" step="0.5" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400">Roll (&plusmn;42° E–W • LP38-200)</span>
+            <span id="valManRoll" class="mono text-slate-200">0.0°</span>
+          </div>
+          <input id="sliderRoll" type="range" min="-42" max="42" step="0.5" value="0" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px]">
+            <span class="text-slate-400">Scissor Lift (&alpha;: 4.8°–50.5°)</span>
+            <span id="valManAlpha" class="mono text-slate-200">26.0°</span>
+          </div>
+          <input id="sliderAlpha" type="range" min="4.8" max="50.5" step="0.2" value="26.0" class="w-full h-1.5 bg-slate-800 rounded-lg" />
+        </div>
+      </div>
+
+      <!-- LIVE TELEMETRY -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-300">Live All-LP38 Telemetry</span>
+          <span id="valGuard" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300">ROOF GUARD OK</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[10px]">Pitch / Roll</div>
+            <div id="valAngles" class="mono font-semibold text-slate-100">0.0° / 0.0°</div>
+          </div>
+          <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[10px]">Gimbal Z / Panel Top</div>
+            <div id="valHeight" class="mono font-semibold text-sky-300">9.43" / 12.7"</div>
+          </div>
+          <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800/80 col-span-2">
+            <div class="text-slate-500 text-[10px]">Roof / Lock Tower / Windscreen Clr</div>
+            <div id="valClear" class="mono font-semibold text-emerald-400">9.4" / 0.0" / 6.2"</div>
+          </div>
+        </div>
+
+        <!-- 3 MAIN LP38 ACTUATOR BARS -->
+        <div class="space-y-1.5 pt-1 text-[11px]">
+          <div class="flex justify-between"><span class="text-slate-400">Lift (LP38-300)</span><span id="valLift" class="mono text-sky-300">31.79" (99%)</span></div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barLift" class="h-full bg-sky-500" style="width:99%"></div></div>
+
+          <div class="flex justify-between"><span class="text-slate-400">Roll (LP38-200)</span><span id="valRollAct" class="mono text-amber-300">19.83" (47%)</span></div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barRollAct" class="h-full bg-amber-500" style="width:47%"></div></div>
+
+          <div class="flex justify-between"><span class="text-slate-400">Pitch (LP38-150)</span><span id="valPitchAct" class="mono text-emerald-300">16.48" (39%)</span></div>
+          <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="barPitchAct" class="h-full bg-emerald-500" style="width:39%"></div></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+          <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[10px]">Drawbar Springs</div>
+            <div id="valSprings" class="mono font-semibold text-emerald-300">ENGAGED (&lt;29°)</div>
+          </div>
+          <div class="bg-slate-900/90 rounded-lg p-2 border border-slate-800/80">
+            <div class="text-slate-500 text-[10px]">LP38-50 Stow Lock</div>
+            <div id="valLock" class="mono font-semibold text-emerald-300">LOCKED (2/2)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VISIBILITY TOGGLES -->
+      <div class="bg-slate-950/70 rounded-xl p-3 border border-slate-800 space-y-2">
+        <div class="text-xs font-semibold text-slate-300">Layer Visibility</div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+          <button id="togPanel" class="p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium">590W Panel: ON</button>
+          <button id="togWS" class="p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium">Windscreen: Solid</button>
+          <button id="togUpper" class="p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium">Upper Frame: ON</button>
+          <button id="togLower" class="p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium">Lower Frame: ON</button>
+          <button id="togRoof" class="p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium col-span-2">RV Roof Deck: ON</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT 3D VIEWPORT -->
+  <main id="viewport">
+    <!-- Camera Preset Pills -->
+    <div class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+      <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+        <button data-cam="iso" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-slate-200 border border-slate-700 hover:border-sky-500 shadow">3D Iso</button>
+        <button data-cam="side" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-slate-200 border border-slate-700 hover:border-sky-500 shadow">Side Stow</button>
+        <button data-cam="scissor" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-sky-300 border border-sky-500/50 hover:border-sky-400 shadow">Scissor &amp; Gears</button>
+        <button data-cam="gimbal" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-emerald-300 border border-emerald-500/50 hover:border-emerald-400 shadow">Co-Planar Gimbal</button>
+        <button data-cam="lock" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-amber-300 border border-amber-500/50 hover:border-amber-400 shadow">Bellcrank Lock</button>
+        <button data-cam="underside" class="cam-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-slate-900/90 text-purple-300 border border-purple-500/50 hover:border-purple-400 shadow">Underside View</button>
+      </div>
+
+      <div class="bg-slate-900/85 border border-slate-700/80 px-2.5 py-1 rounded-lg text-[10px] text-slate-300 pointer-events-none">
+        Drag: Orbit 360° &bull; Right-Drag: Pan &bull; Scroll: Zoom
+      </div>
+    </div>
+
+    <!-- Bottom-Right Compass Badge -->
+    <div class="absolute bottom-3 right-3 bg-slate-900/90 border border-slate-700 rounded-xl px-3 py-2 text-[11px] pointer-events-none z-10 shadow-lg">
+      <div class="font-semibold text-sky-400">N (+Y): 90" Windscreen</div>
+      <div class="text-slate-400 text-[10px]">E–W Scissor • Pitch-Inner / Roll-Outer</div>
+    </div>
+  </main>
+
+  <!-- THREE.JS & ORBITCONTROLS (r128) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // =========================================================================
+      // 1. ENGINEERING CONSTANTS (OPTION A REV 8 — TRANSVERSE MOUNT, INCHES)
+      //    Engineering frame: +X = East, +Y = North (Front/Windscreen), +Z = Up
+      //    Three.js frame:    x = +X,    y = +Z,                        z = -Y
+      // =========================================================================
+      const PANEL_WID_X   = 89.7;     // Transverse E-W width
+      const PANEL_DEP_Y   = 44.6;     // Front-to-back N-S depth
+      const PANEL_THK     = 1.38;     // Renogy 590W aluminum frame thickness
+
+      // East-West Diamond Scissor Constants
+      const Z_BOT         = 2.65;     // Bottom pivot pin height above RV roof
+      const PIVOT_HALF_X  = 2.00;     // Bottom & top pivot spacing along X (4.00" gear PD)
+      const L_ARM         = 16.00;    // Pivot-to-pivot arm length (17.50" overall solid bar)
+      const ALPHA_MIN     = 4.8;      // Flat stow scissor angle (deg)
+      const ALPHA_MAX     = 50.5;     // Max lift scissor angle (deg)
+      const GIMBAL_OFF    = 4.10;     // Co-planar gimbal center above Z_TOP
+      const TRUSS_OFF     = 1.40;     // Upper truss tube center above gimbal
+      const PANEL_BOT_OFF = 1.90;     // Solar panel underside above gimbal
+
+      const Z_TOP_STOW    = Z_BOT + 2 * L_ARM * Math.sin(ALPHA_MIN * Math.PI / 180); // 5.33"
+      const Z_GIMB_STOW   = Z_TOP_STOW + GIMBAL_OFF;                                 // 9.43"
+      const STOW_TOP_Z    = Z_GIMB_STOW + PANEL_BOT_OFF + PANEL_THK;                 // 12.71"
+
+      // All-LP38 Actuator Specs (2,000 N, 210 mm / 8.27" dead length)
+      const LP300_MIN = 20.08, LP300_MAX = 31.89; // Lift (300 mm)
+      const LP200_MIN = 16.14, LP200_MAX = 24.02; // Roll (200 mm)
+      const LP150_MIN = 14.17, LP150_MAX = 20.08; // Pitch (150 mm)
+      const ELBOW_CLEVIS_IN = 2.05;               // Inboard offset for LP38-300 elbow clevises
+
+      // Wide 64" × 33" Highway Stow Lock (Igus KSTI-08 + 2-Pin Bellcrank Dogbones)
+      const LOCK_X       = 32.0;
+      const LOCK_Y       = 16.5;
+      const LOCK_PIN_Z   = 7.25;                  // Clears North LP38-150 rod by +0.31" at flat stow
+      const LP50_Z       = LOCK_PIN_Z - 2.00;     // 5.25" (1.00" air gap below South tie-rod)
+      const BC_PIVOT_X   = 22.5;                  // 4.5" outboard of X = ±17.94" scissor elbows
+      const BC_ARM_R     = 2.30;
+      const DOGBONE_LEN  = 1.35;                  // Articulated 2-pin dogbone link length
+      const BC_PIVOT_Y   = LOCK_Y - BC_ARM_R - DOGBONE_LEN; // 12.85"
+      const BC_THETA_MAX = 0.436;                 // ±25° sweep -> 1.94" (~49.4 mm) stroke
+
+      // 90" North Windscreen (-28° matte HDPE)
+      const WS_Y_CREST   = 23.0;
+      const WS_Z_CREST   = 12.80;
+      const WS_ANGLE     = 28 * Math.PI / 180;
+      const WS_RUN       = WS_Z_CREST / Math.tan(WS_ANGLE);
+
+      function toThree(x, y, z) {
+        return new THREE.Vector3(x, z, -y);
+      }
+
+      function alphaToGimbalZ(alphaDeg) {
+        const rad = alphaDeg * Math.PI / 180;
+        return Z_BOT + 2 * L_ARM * Math.sin(rad) + GIMBAL_OFF;
+      }
+
+      // =========================================================================
+      // 2. ANALYTICAL ANTI-DIVE ROOF GUARD SOLVER (PITCH-INNER, ROLL-OUTER)
+      // =========================================================================
+      function smoothstep(e0, e1, x) {
+        const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+        return t * t * (3 - 2 * t);
+      }
+
+      // R = R_x(pitch) * R_y(roll) matching Three.js pitchGroup(rotX) -> rollGroup(rotZ)
+      function getGimbalMatrix(pitchDeg, rollDeg) {
+        const p = pitchDeg * Math.PI / 180;
+        const r = rollDeg  * Math.PI / 180;
+        const cp = Math.cos(p), sp = Math.sin(p);
+        const cr = Math.cos(r), sr = Math.sin(r);
+        return [
+          [cr,      0,    sr     ],
+          [sp * sr, cp,  -sp * cr],
+          [-cp * sr, sp,  cp * cr]
+        ];
+      }
+
+      function applyRot(R, v) {
+        return {
+          x: R[0][0] * v.x + R[0][1] * v.y + R[0][2] * v.z,
+          y: R[1][0] * v.x + R[1][1] * v.y + R[1][2] * v.z,
+          z: R[2][0] * v.x + R[2][1] * v.y + R[2][2] * v.z
+        };
+      }
+
+      const ROOF_CORNERS = [];
+      [-PANEL_WID_X / 2, PANEL_WID_X / 2].forEach(lx => {
+        [-PANEL_DEP_Y / 2, PANEL_DEP_Y / 2].forEach(ly => {
+          ROOF_CORNERS.push({ x: lx, y: ly, z: PANEL_BOT_OFF });
+        });
+      });
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        [-LOCK_Y, LOCK_Y].forEach(ly => {
+          ROOF_CORNERS.push({ x: lx, y: ly, z: LOCK_PIN_Z - Z_GIMB_STOW - 0.85 });
+        });
+      });
+
+      const TOWER_CORNERS = [];
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        [-LOCK_Y, LOCK_Y].forEach(ly => {
+          const padX = lx > 0 ? lx - 2.4 : lx + 2.4;
+          const xMin = Math.min(lx - 1.5, padX - 1.1);
+          const xMax = Math.max(lx + 1.8, padX + 1.1);
+          const topZ = 10.35;
+          TOWER_CORNERS.push(
+            { x: xMin, y: ly - 1.3, z: topZ },
+            { x: xMax, y: ly - 1.3, z: topZ },
+            { x: xMin, y: ly + 1.3, z: topZ },
+            { x: xMax, y: ly + 1.3, z: topZ }
+          );
+        });
+      });
+
+      const WS_POINTS = [];
+      for (let wx = -44.8; wx <= 44.85; wx += 8.96) {
+        WS_POINTS.push({ x: wx, y: WS_Y_CREST, z: WS_Z_CREST });
+        WS_POINTS.push({ x: wx, y: WS_Y_CREST + 5.0, z: WS_Z_CREST - 5.0 * Math.tan(WS_ANGLE) });
+      }
+
+      function tiltedPlaneZAt(R, zc, zOff, wx, wy) {
+        const n = { x: R[0][2], y: R[1][2], z: R[2][2] };
+        const p0x = n.x * zOff, p0y = n.y * zOff, p0z = zc + n.z * zOff;
+        const wz = p0z - (n.x * (wx - p0x) + n.y * (wy - p0y)) / Math.max(0.25, n.z);
+        const dz = wz - zc;
+        const lx = R[0][0] * wx + R[1][0] * wy + R[2][0] * dz;
+        const ly = R[0][1] * wx + R[1][1] * wy + R[2][1] * dz;
+        return { wz, lx, ly };
+      }
+
+      function evaluateClearance(pitchDeg, rollDeg, alphaDeg) {
+        const R = getGimbalMatrix(pitchDeg, rollDeg);
+        const zc = alphaToGimbalZ(alphaDeg);
+        const ramp = smoothstep(0.15, 3.5, Math.hypot(pitchDeg, rollDeg));
+
+        let minRoof = 999, minTower = 999, minWS = 999;
+
+        for (let i = 0; i < ROOF_CORNERS.length; i++) {
+          const wz = zc + applyRot(R, ROOF_CORNERS[i]).z;
+          if (wz < minRoof) minRoof = wz;
+        }
+
+        for (let i = 0; i < TOWER_CORNERS.length; i++) {
+          const tc = TOWER_CORNERS[i];
+          const tr = tiltedPlaneZAt(R, zc, TRUSS_OFF - 0.55, tc.x, tc.y);
+          if (Math.abs(tr.lx) <= 43.2 && Math.abs(tr.ly) <= 22.4) {
+            minTower = Math.min(minTower, tr.wz - tc.z);
+          }
+          const pn = tiltedPlaneZAt(R, zc, PANEL_BOT_OFF, tc.x, tc.y);
+          if (Math.abs(pn.lx) <= PANEL_WID_X * 0.5 + 0.6 && Math.abs(pn.ly) <= PANEL_DEP_Y * 0.5 + 0.6) {
+            minTower = Math.min(minTower, pn.wz - tc.z);
+          }
+        }
+
+        for (let i = 0; i < WS_POINTS.length; i++) {
+          const wp = WS_POINTS[i];
+          const pn = tiltedPlaneZAt(R, zc, PANEL_BOT_OFF, wp.x, wp.y);
+          if (Math.abs(pn.lx) <= PANEL_WID_X * 0.5 + 0.6 && Math.abs(pn.ly) <= PANEL_DEP_Y * 0.5 + 0.6) {
+            minWS = Math.min(minWS, pn.wz - wp.z);
+          }
+        }
+
+        const safe = (minRoof >= 2.2) && (minWS >= 1.0) && (ramp < 0.005 || minTower >= 1.15 * ramp);
+        return { minRoof, minTower, minWS, safe };
+      }
+
+      function solveSafePose(reqPitch, reqRoll, reqAlpha, isStowMode) {
+        if (isStowMode && Math.hypot(reqPitch, reqRoll) < 0.05) {
+          const a = Math.max(ALPHA_MIN, Math.min(ALPHA_MAX, reqAlpha));
+          return { pitch: 0, roll: 0, alpha: a, clr: evaluateClearance(0, 0, a), clamped: false };
+        }
+
+        const tryLift = (pDeg, rDeg, startA) => {
+          let a = Math.max(ALPHA_MIN, startA);
+          for (let s = 0; s < 40; s++) {
+            const clr = evaluateClearance(pDeg, rDeg, a);
+            if (clr.safe) return { pitch: pDeg, roll: rDeg, alpha: a, clr };
+            a += 1.2;
+            if (a > ALPHA_MAX) {
+              const clrMax = evaluateClearance(pDeg, rDeg, ALPHA_MAX);
+              if (clrMax.safe) return { pitch: pDeg, roll: rDeg, alpha: ALPHA_MAX, clr: clrMax };
+              break;
+            }
+          }
+          return null;
+        };
+
+        const direct = tryLift(reqPitch, reqRoll, reqAlpha);
+        if (direct) return { ...direct, clamped: false };
+
+        let lo = 0.0, hi = 1.0, best = null;
+        for (let i = 0; i < 14; i++) {
+          const mid = 0.5 * (lo + hi);
+          const res = tryLift(reqPitch * mid, reqRoll * mid, reqAlpha);
+          if (res) { best = res; lo = mid; } else { hi = mid; }
+        }
+        if (best) return { ...best, clamped: true };
+
+        return { pitch: 0, roll: 0, alpha: ALPHA_MAX, clr: evaluateClearance(0, 0, ALPHA_MAX), clamped: true };
+      }
+
+      // =========================================================================
+      // 3. THREE.JS SCENE, LIGHTING & MATERIALS
+      // =========================================================================
+      const viewport = document.getElementById("viewport");
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1120);
+      scene.fog = new THREE.FogExp2(0x0b1120, 0.0018);
+
+      const camera = new THREE.PerspectiveCamera(42, viewport.clientWidth / viewport.clientHeight, 0.25, 900);
+      camera.position.set(78, 52, 86);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      viewport.appendChild(renderer.domElement);
+
+      const controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.08;
+      controls.target.set(0, 14, 0);
+      controls.minDistance = 6;
+      controls.maxDistance = 260;
+
+      scene.add(new THREE.HemisphereLight(0xcbd5e1, 0x334155, 0.95));
+      const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+      sunLight.position.set(60, 110, 50);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 10;
+      sunLight.shadow.camera.far = 320;
+      sunLight.shadow.camera.left = -85;
+      sunLight.shadow.camera.right = 85;
+      sunLight.shadow.camera.top = 85;
+      sunLight.shadow.camera.bottom = -85;
+      scene.add(sunLight);
+
+      const underLight = new THREE.DirectionalLight(0x38bdf8, 0.50);
+      underLight.position.set(-40, -60, 40);
+      scene.add(underLight);
+
+      const matAlum      = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+      const matAlumDark  = new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.60, roughness: 0.42 });
+      const matHousing   = new THREE.MeshStandardMaterial({ color: 0x2563eb, metalness: 0.50, roughness: 0.38 });
+      const matGimbal    = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.58, roughness: 0.32 });
+      const matGusset    = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.55, roughness: 0.35 });
+      const matGear      = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.80, roughness: 0.25 });
+      const matSteel     = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.18 });
+      const matPinHi     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.92, roughness: 0.14 });
+      const matRod       = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.92, roughness: 0.12 });
+      const matActBody   = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, metalness: 0.45, roughness: 0.42 });
+      const matActMotor  = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.35, roughness: 0.55 });
+      const matSpring    = new THREE.MeshStandardMaterial({ color: 0x10b981, metalness: 0.65, roughness: 0.30 });
+      const matBronze    = new THREE.MeshStandardMaterial({ color: 0xb45309, metalness: 0.75, roughness: 0.30 });
+      const matRubber    = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.05, roughness: 0.90 });
+      const matGoldTab   = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.65, roughness: 0.35 });
+      const matBellcrank = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.65, roughness: 0.32 });
+      const matProxBody  = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.50, roughness: 0.40 });
+      const matHDPE      = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.10, roughness: 0.68, side: THREE.DoubleSide });
+      const matPanelFrame= new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.45 });
+      const matPolyHouse = new THREE.MeshStandardMaterial({ color: 0x27272a, metalness: 0.08, roughness: 0.72 });
+      const matPolyBall  = new THREE.MeshStandardMaterial({ color: 0xd6c7a9, metalness: 0.05, roughness: 0.48 });
+
+      function makeSolarTexture() {
+        const c = document.createElement("canvas");
+        c.width = 512; c.height = 256;
+        const ctx = c.getContext("2d");
+        ctx.fillStyle = "#0f294a";
+        ctx.fillRect(0, 0, 512, 256);
+        const cols = 12, rows = 6;
+        const cw = 512 / cols, ch = 256 / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) {
+            const g = ctx.createLinearGradient(col * cw, r * ch, (col + 1) * cw, (r + 1) * ch);
+            g.addColorStop(0, "#133a6b");
+            g.addColorStop(1, "#0b2240");
+            ctx.fillStyle = g;
+            ctx.fillRect(col * cw + 2, r * ch + 2, cw - 4, ch - 4);
+          }
+        }
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(256, 0); ctx.lineTo(256, 256);
+        ctx.stroke();
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 8;
+        return tex;
+      }
+      const matSolarFace = new THREE.MeshStandardMaterial({
+        map: makeSolarTexture(),
+        metalness: 0.3,
+        roughness: 0.2
+      });
+
+      function addEngBox(parent, cx, cy, cz, sx, sy, sz, mat) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sz, sy), mat);
+        mesh.position.copy(toThree(cx, cy, cz));
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      function addTriGusset(parent, cx, cy, cz, dx, dy, run, rise, thk, mat) {
+        const shape = new THREE.Shape();
+        shape.moveTo(0, 0);
+        shape.lineTo(run, 0);
+        shape.lineTo(0, rise);
+        shape.closePath();
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: thk, bevelEnabled: false });
+        geo.translate(0, 0, -thk * 0.5);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.rotation.y = Math.atan2(dy, dx);
+        mesh.position.copy(toThree(cx, cy, cz));
+        mesh.castShadow = true;
+        parent.add(mesh);
+        return mesh;
+      }
+
+      // =========================================================================
+      // 4. STATIC ASSEMBLIES (ROOF, BASE FRAME, SCISSOR HOUSING, STOW LOCK, WINDSCREEN)
+      // =========================================================================
+
+      // --- A. RV ROOF DECK ---
+      const roofGroup = new THREE.Group();
+      scene.add(roofGroup);
+      const roofDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(98, 1.5, 96),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.15, roughness: 0.85 })
+      );
+      roofDeck.position.set(0, -0.75, -6);
+      roofDeck.receiveShadow = true;
+      roofGroup.add(roofDeck);
+      const roofGrid = new THREE.GridHelper(96, 16, 0x334155, 0x1e293b);
+      roofGrid.position.set(0, 0.03, -6);
+      roofGroup.add(roofGrid);
+      [-48.5, 48.5].forEach(ex => addEngBox(roofGroup, ex, 6.0, 0.15, 0.8, 96, 0.3, matAlumDark));
+
+      // --- B. LOWER BASE FRAME (83.5" E-W × 34.5" N-S) ---
+      const lowerFrameGroup = new THREE.Group();
+      scene.add(lowerFrameGroup);
+
+      addEngBox(lowerFrameGroup,   0.0,  LOCK_Y, 0.75, 83.5, 1.5, 1.5, matAlum);
+      addEngBox(lowerFrameGroup,   0.0, -LOCK_Y, 0.75, 83.5, 1.5, 1.5, matAlum);
+      addEngBox(lowerFrameGroup,  41.0,     0.0, 0.75,  1.5, 31.5, 1.5, matAlum);
+      addEngBox(lowerFrameGroup, -41.0,     0.0, 0.75,  1.5, 31.5, 1.5, matAlum);
+
+      const XFER_X = BC_PIVOT_X + BC_ARM_R + DOGBONE_LEN; // +26.15"
+      [-LOCK_X, -8.25, 8.25, XFER_X, LOCK_X].forEach(x => {
+        addEngBox(lowerFrameGroup, x, 0.0, 0.75, 1.5, 31.5, 1.5, matAlum);
+      });
+
+      [-3.40, 3.40].forEach(y => {
+        addEngBox(lowerFrameGroup, 0.0, y, 0.75, 18.0, 1.5, 1.5, matAlum);
+      });
+
+      // Full-Depth Lower Gear Housing Plates (down to Z = 0.00") + 1/8" Bottom Debris Pan
+      [-2.65, 2.65].forEach(y => {
+        addEngBox(lowerFrameGroup, 0.0, y, 1.90, 9.0, 0.375, 3.80, matHousing);
+      });
+      addEngBox(lowerFrameGroup, 0.0, 0.0, 0.0625, 9.2, 5.68, 0.125, matAlumDark);
+
+      // Lower 3/4" 316 SS Pivot Shafts at X = ±2.00", Z = Z_BOT (2.65")
+      [-PIVOT_HALF_X, PIVOT_HALF_X].forEach(px => {
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 6.8, 18), matPinHi);
+        shaft.rotation.x = Math.PI / 2;
+        shaft.position.copy(toThree(px, 0, Z_BOT));
+        lowerFrameGroup.add(shaft);
+        [-2.90, 2.90].forEach(wy => {
+          const wash = new THREE.Mesh(new THREE.CylinderGeometry(0.625, 0.625, 0.16, 16), matSteel);
+          wash.rotation.x = Math.PI / 2;
+          wash.position.copy(toThree(px, wy, Z_BOT));
+          lowerFrameGroup.add(wash);
+        });
+      });
+
+      // --- C. WIDE 64"×33" STOW LOCK (Igus KSTI-08 + 2-PIN DOGBONES + ANTI-PITCH SLIDE) ---
+      const lockTowersGroup = new THREE.Group();
+      lowerFrameGroup.add(lockTowersGroup);
+
+      const proxLedMeshes = [];
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        [-LOCK_Y, LOCK_Y].forEach(ly => {
+          const padX = lx > 0 ? lx - 2.4 : lx + 2.4;
+          addEngBox(lockTowersGroup, (lx + padX) * 0.5, ly, 1.625, 5.2, 3.0, 0.25, matAlumDark);
+
+          // Bump-Stop Riser (tops at Z = 10.33" flush against upper truss)
+          addEngBox(lockTowersGroup, padX, ly, 5.47, 1.4, 1.4, 7.65, matAlumDark);
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 1.0, 16), matRubber);
+          pad.position.copy(toThree(padX, ly, 9.83));
+          lockTowersGroup.add(pad);
+
+          // Dual-Ear Shoot-Bolt Lock Tower at Z = LOCK_PIN_Z (7.25")
+          const towerBaseH = LOCK_PIN_Z - 0.78 - 1.75;
+          addEngBox(lockTowersGroup, lx, ly, 1.75 + towerBaseH * 0.5, 2.2, 1.5, towerBaseH, matAlumDark);
+          addEngBox(lockTowersGroup, lx - 0.85, ly, LOCK_PIN_Z, 0.44, 1.5, 1.55, matAlum);
+          addEngBox(lockTowersGroup, lx + 0.85, ly, LOCK_PIN_Z, 0.44, 1.5, 1.55, matAlum);
+          [-0.85, 0.85].forEach(ox => {
+            const bsh = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.52, 14), matBronze);
+            bsh.rotation.z = Math.PI / 2;
+            bsh.position.copy(toThree(lx + ox, ly, LOCK_PIN_Z));
+            lockTowersGroup.add(bsh);
+          });
+
+          addTriGusset(lockTowersGroup, lx + 1.10, ly, 1.75,  1, 0, 1.7, 3.2, 0.25, matGusset);
+          addTriGusset(lockTowersGroup, lx - 1.10, ly, 1.75, -1, 0, 1.7, 3.2, 0.25, matGusset);
+
+          const isProx = (ly < 0 && lx > 0) || (ly > 0 && lx < 0);
+          if (isProx) {
+            const signX = lx > 0 ? 1 : -1;
+            const pPostH = LOCK_PIN_Z - 1.50;
+            addEngBox(lockTowersGroup, lx + signX * 2.0, ly, 1.50 + pPostH * 0.5, 1.1, 0.9, pPostH, matAlumDark);
+            const prox = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.4, 12), matProxBody);
+            prox.rotation.z = Math.PI / 2;
+            prox.position.copy(toThree(lx + signX * 1.8, ly, LOCK_PIN_Z));
+            lockTowersGroup.add(prox);
+            const ledMat = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x10b981, emissiveIntensity: 1.0 });
+            const led = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), ledMat);
+            led.position.copy(toThree(lx + signX * 2.55, ly, LOCK_PIN_Z));
+            lockTowersGroup.add(led);
+            proxLedMeshes.push(ledMat);
+          }
+        });
+      });
+
+      function addKSTI08PillowBlock(parent, cx, cy, shaftZ, rodAxis) {
+        const baseZ = shaftZ - 1.10;
+        const postH = baseZ - 0.25 - 1.50;
+        addEngBox(parent, cx, cy, 1.50 + postH * 0.5, 1.4, 1.4, postH, matAlumDark);
+        addEngBox(parent, cx, cy, baseZ - 0.125, rodAxis === "X" ? 1.45 : 3.25, rodAxis === "X" ? 3.25 : 1.45, 0.25, matAlum);
+
+        const pb = new THREE.Group();
+        pb.position.copy(toThree(cx, cy, baseZ));
+        if (rodAxis === "X") pb.rotation.y = Math.PI / 2;
+        parent.add(pb);
+
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(3.00, 0.36, 1.02), matPolyHouse);
+        foot.position.set(0, 0.18, 0);
+        pb.add(foot);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.06, 0.90), matPolyHouse);
+        body.position.set(0, 0.55, 0);
+        pb.add(body);
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 0.90, 20), matPolyHouse);
+        arch.rotation.x = Math.PI / 2;
+        arch.position.set(0, 1.10, 0);
+        pb.add(arch);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 18, 14), matPolyBall);
+        ball.scale.set(1.0, 1.0, 1.12);
+        ball.position.set(0, 1.10, 0);
+        pb.add(ball);
+        [-1.12, 1.12].forEach(bx => {
+          const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.28, 6), matPinHi);
+          bolt.position.set(bx, 0.48, 0);
+          pb.add(bolt);
+        });
+      }
+
+      [-18.0, 12.0].forEach(gx => {
+        [-LOCK_Y, LOCK_Y].forEach(gy => addKSTI08PillowBlock(lockTowersGroup, gx, gy, LOCK_PIN_Z, "X"));
+      });
+      addKSTI08PillowBlock(lockTowersGroup, XFER_X, 0.0, LOCK_PIN_Z, "Y");
+
+      // Bellcrank Pivot Pedestals at (X = +22.5", Y = ±12.85")
+      [-BC_PIVOT_Y, BC_PIVOT_Y].forEach(by => {
+        const railY = by > 0 ? LOCK_Y : -LOCK_Y;
+        addEngBox(lockTowersGroup, BC_PIVOT_X, (by + railY) * 0.5, 0.75, 1.8, Math.abs(railY - by) + 1.5, 1.5, matAlum);
+        const bcH = LOCK_PIN_Z - 0.55 - 1.50;
+        addEngBox(lockTowersGroup, BC_PIVOT_X, by, 1.50 + bcH * 0.5, 1.4, 1.4, bcH, matAlumDark);
+        const piv = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.3, 14), matPinHi);
+        piv.position.copy(toThree(BC_PIVOT_X, by, LOCK_PIN_Z + 0.10));
+        lockTowersGroup.add(piv);
+      });
+
+      // Single-Ended Under-Slung LP38-50 Actuator (Z = 5.25") + Anti-Pitch Linear Slide Guide Rail
+      [-0.55, 0.55].forEach(oy => addEngBox(lockTowersGroup, -17.15, -LOCK_Y + oy, LP50_Z, 1.2, 0.28, 1.15, matAlum));
+      const lp50RearPin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.55, 14), matPinHi);
+      lp50RearPin.rotation.x = Math.PI / 2;
+      lp50RearPin.position.copy(toThree(-17.40, -LOCK_Y, LP50_Z));
+      lockTowersGroup.add(lp50RearPin);
+      const lp50RearEye = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.63, 16), matSteel);
+      lp50RearEye.rotation.x = Math.PI / 2;
+      lp50RearEye.position.copy(toThree(-17.40, -LOCK_Y, LP50_Z));
+      lockTowersGroup.add(lp50RearEye);
+      const lp50Motor = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 3.2, 18), matActMotor);
+      lp50Motor.rotation.z = Math.PI / 2;
+      lp50Motor.position.copy(toThree(-15.20, -LOCK_Y, LP50_Z));
+      lockTowersGroup.add(lp50Motor);
+      const lp50Barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 4.5, 18), matActBody);
+      lp50Barrel.rotation.z = Math.PI / 2;
+      lp50Barrel.position.copy(toThree(-11.35, -LOCK_Y, LP50_Z));
+      lockTowersGroup.add(lp50Barrel);
+      const lp50Wiper = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.35, 18), matBronze);
+      lp50Wiper.rotation.z = Math.PI / 2;
+      lp50Wiper.position.copy(toThree(-9.10, -LOCK_Y, LP50_Z));
+      lockTowersGroup.add(lp50Wiper);
+      addEngBox(lockTowersGroup, -6.2, -LOCK_Y, LP50_Z - 1.10, 5.0, 1.2, 0.55, matPolyHouse);
+      const slidePostH = (LP50_Z - 1.375) - 1.50;
+      addEngBox(lockTowersGroup, -6.2, -LOCK_Y, 1.50 + slidePostH * 0.5, 4.2, 1.0, slidePostH, matAlumDark);
+
+      // Helper: Slip-On Cross-Pinned Clevis Collar for 1/2" 316 SS Tie-Rods
+      function addSlipOnRodCollar(parent, cx, cy, cz, rodAxis) {
+        const col = new THREE.Group();
+        col.position.copy(toThree(cx, cy, cz));
+        parent.add(col);
+        const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1.35, 16), matAlumDark);
+        if (rodAxis === "X") sleeve.rotation.z = Math.PI / 2;
+        else sleeve.rotation.x = Math.PI / 2;
+        col.add(sleeve);
+        const boss = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 0.92), matSteel);
+        boss.position.set(0, 0.16, 0);
+        col.add(boss);
+        const xPin = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 1.08, 10), matPinHi);
+        if (rodAxis === "X") xPin.rotation.x = Math.PI / 2;
+        else xPin.rotation.z = Math.PI / 2;
+        col.add(xPin);
+      }
+
+      // Animated Stow-Lock Carriages + 2-Pin Dogbone Links
+      const southLockCarriage = new THREE.Group();
+      lowerFrameGroup.add(southLockCarriage);
+      const southRod = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 65.5, 14), matRod);
+      southRod.rotation.z = Math.PI / 2;
+      southRod.position.copy(toThree(-0.7, -LOCK_Y, LOCK_PIN_Z));
+      southLockCarriage.add(southRod);
+      const lp50Pushrod = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 3.9, 16), matRod);
+      lp50Pushrod.rotation.z = Math.PI / 2;
+      lp50Pushrod.position.copy(toThree(-8.55, -LOCK_Y, LP50_Z));
+      southLockCarriage.add(lp50Pushrod);
+      const lp50FrontTang = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.62, 16), matSteel);
+      lp50FrontTang.rotation.x = Math.PI / 2;
+      lp50FrontTang.position.copy(toThree(-6.19, -LOCK_Y, LP50_Z));
+      southLockCarriage.add(lp50FrontTang);
+      [-0.48, 0.48].forEach(oy => addEngBox(southLockCarriage, -6.19, -LOCK_Y + oy, LP50_Z, 1.15, 0.26, 1.05, matSteel));
+      const lp50FrontPin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.50, 14), matPinHi);
+      lp50FrontPin.rotation.x = Math.PI / 2;
+      lp50FrontPin.position.copy(toThree(-6.19, -LOCK_Y, LP50_Z));
+      southLockCarriage.add(lp50FrontPin);
+      addEngBox(southLockCarriage, -6.19, -LOCK_Y, LOCK_PIN_Z, 1.35, 1.15, 1.05, matBellcrank);
+      addEngBox(southLockCarriage, -6.19, -LOCK_Y, (LOCK_PIN_Z + LP50_Z) * 0.5, 1.15, 0.85, 1.50, matBellcrank);
+      addEngBox(southLockCarriage, -6.19, -LOCK_Y, LP50_Z - 0.65, 1.65, 1.10, 0.55, matSteel);
+      addSlipOnRodCollar(southLockCarriage, BC_PIVOT_X, -LOCK_Y, LOCK_PIN_Z, "X");
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        const pinCol = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 2.0, 14), matSteel);
+        pinCol.rotation.z = Math.PI / 2;
+        pinCol.position.copy(toThree(lx - 1.1, -LOCK_Y, LOCK_PIN_Z));
+        southLockCarriage.add(pinCol);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.55, 14), matSteel);
+        cone.rotation.z = -Math.PI / 2;
+        cone.position.copy(toThree(lx + 0.15, -LOCK_Y, LOCK_PIN_Z));
+        southLockCarriage.add(cone);
+      });
+
+      const northLockCarriage = new THREE.Group();
+      lowerFrameGroup.add(northLockCarriage);
+      const northRod = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 65.5, 14), matRod);
+      northRod.rotation.z = Math.PI / 2;
+      northRod.position.copy(toThree(0.7, LOCK_Y, LOCK_PIN_Z));
+      northLockCarriage.add(northRod);
+      addSlipOnRodCollar(northLockCarriage, BC_PIVOT_X, LOCK_Y, LOCK_PIN_Z, "X");
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        const pinCol = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 2.0, 14), matSteel);
+        pinCol.rotation.z = Math.PI / 2;
+        pinCol.position.copy(toThree(lx + 1.1, LOCK_Y, LOCK_PIN_Z));
+        northLockCarriage.add(pinCol);
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.55, 14), matSteel);
+        cone.rotation.z = Math.PI / 2;
+        cone.position.copy(toThree(lx - 0.15, LOCK_Y, LOCK_PIN_Z));
+        northLockCarriage.add(cone);
+      });
+
+      const nsTransferCarriage = new THREE.Group();
+      lowerFrameGroup.add(nsTransferCarriage);
+      const xferRod = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2 * BC_PIVOT_Y + 1.8, 14), matRod);
+      xferRod.rotation.x = Math.PI / 2;
+      xferRod.position.copy(toThree(XFER_X, 0, LOCK_PIN_Z));
+      nsTransferCarriage.add(xferRod);
+      addSlipOnRodCollar(nsTransferCarriage, XFER_X, -BC_PIVOT_Y, LOCK_PIN_Z, "Y");
+      addSlipOnRodCollar(nsTransferCarriage, XFER_X,  BC_PIVOT_Y, LOCK_PIN_Z, "Y");
+
+      function buildBellcrank(isNorth) {
+        const grp = new THREE.Group();
+        const signZ = isNorth ? -1 : 1;
+        const s = new THREE.Shape();
+        s.moveTo(-0.45, -0.45 * signZ);
+        s.lineTo(BC_ARM_R + 0.35, -0.35 * signZ);
+        s.lineTo(BC_ARM_R + 0.35,  0.35 * signZ);
+        s.lineTo(0.35, (BC_ARM_R + 0.35) * signZ);
+        s.lineTo(-0.45, (BC_ARM_R + 0.35) * signZ);
+        s.closePath();
+        const geo = new THREE.ExtrudeGeometry(s, { depth: 0.36, bevelEnabled: false });
+        geo.rotateX(Math.PI / 2);
+        const plate = new THREE.Mesh(geo, matBellcrank);
+        plate.position.y = 0.18;
+        grp.add(plate);
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.65, 16), matBronze);
+        grp.add(hub);
+        grp.position.copy(toThree(BC_PIVOT_X, isNorth ? BC_PIVOT_Y : -BC_PIVOT_Y, LOCK_PIN_Z));
+        lowerFrameGroup.add(grp);
+        return grp;
+      }
+      const southBellcrank = buildBellcrank(false);
+      const northBellcrank = buildBellcrank(true);
+
+      function makeDogbone() {
+        const g = new THREE.Group();
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(DOGBONE_LEN + 0.4, 0.32, 0.52), matGusset);
+        bar.position.x = DOGBONE_LEN * 0.5;
+        g.add(bar);
+        [0, DOGBONE_LEN].forEach(px => {
+          const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.72, 12), matPinHi);
+          pin.position.x = px;
+          g.add(pin);
+        });
+        lowerFrameGroup.add(g);
+        return g;
+      }
+      const dbSouthEW = makeDogbone();
+      const dbSouthNS = makeDogbone();
+      const dbNorthEW = makeDogbone();
+      const dbNorthNS = makeDogbone();
+
+      function orientDogbone(db, p1Eng, p2Eng) {
+        const a = toThree(p1Eng.x, p1Eng.y, LOCK_PIN_Z + 0.20);
+        const b = toThree(p2Eng.x, p2Eng.y, LOCK_PIN_Z + 0.20);
+        db.position.copy(a);
+        db.rotation.y = Math.atan2(-(b.z - a.z), b.x - a.x);
+      }
+
+      // --- D. 90" NORTH AERODYNAMIC WINDSCREEN ---
+      const windscreenGroup = new THREE.Group();
+      scene.add(windscreenGroup);
+      const wsLen = Math.hypot(WS_RUN, WS_Z_CREST);
+      const wsPanelMesh = new THREE.Mesh(new THREE.BoxGeometry(PANEL_WID_X + 0.5, 0.25, wsLen), matHDPE);
+      wsPanelMesh.position.copy(toThree(0, WS_Y_CREST + WS_RUN * 0.5, WS_Z_CREST * 0.5));
+      wsPanelMesh.rotation.x = -WS_ANGLE;
+      wsPanelMesh.castShadow = true;
+      windscreenGroup.add(wsPanelMesh);
+      const seamMesh = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.30, wsLen), matAlumDark);
+      seamMesh.position.copy(wsPanelMesh.position);
+      seamMesh.rotation.x = -WS_ANGLE;
+      windscreenGroup.add(seamMesh);
+      for (let i = 0; i < 8; i++) {
+        const gx = -42.0 + (84.0 / 7) * i;
+        addTriGusset(windscreenGroup, gx, WS_Y_CREST, 0.0, 0, 1, WS_RUN - 0.35, WS_Z_CREST - 0.18, 0.25, matAlumDark);
+      }
+
+      // =========================================================================
+      // 5. DYNAMIC SCISSOR, CO-PLANAR GIMBAL (PITCH-INNER / ROLL-OUTER), ACTUATORS
+      // =========================================================================
+      const scissorGroup = new THREE.Group();
+      scene.add(scissorGroup);
+
+      function createDP6GearSector(isEast, isUpper) {
+        const R_ROOT = 1.792;
+        const R_OUT  = 2.167;
+        const R_HUB  = 0.85;
+        const PITCH  = 15.0 * Math.PI / 180;
+
+        let toothAnglesDeg;
+        if (isEast && !isUpper) {
+          toothAnglesDeg = [120, 135, 150, 165, 180, 195];
+        } else if (!isEast && !isUpper) {
+          toothAnglesDeg = [-7.5, 7.5, 22.5, 37.5, 52.5, 67.5];
+        } else if (isEast && isUpper) {
+          toothAnglesDeg = [165, 180, 195, 210, 225, 240];
+        } else {
+          toothAnglesDeg = [-67.5, -52.5, -37.5, -22.5, -7.5, 7.5];
+        }
+
+        const shape = new THREE.Shape();
+        const aStart = (toothAnglesDeg[0] - 7.5) * Math.PI / 180;
+        const aEnd   = (toothAnglesDeg[toothAnglesDeg.length - 1] + 7.5) * Math.PI / 180;
+
+        shape.moveTo(R_HUB * Math.cos(aStart), R_HUB * Math.sin(aStart));
+        shape.lineTo(R_ROOT * Math.cos(aStart), R_ROOT * Math.sin(aStart));
+
+        for (let i = 0; i < toothAnglesDeg.length; i++) {
+          const aMid = toothAnglesDeg[i] * Math.PI / 180;
+          const a1 = aMid - PITCH * 0.34;
+          const a2 = aMid - PITCH * 0.16;
+          const a3 = aMid + PITCH * 0.16;
+          const a4 = aMid + PITCH * 0.34;
+          const aNext = aMid + PITCH * 0.50;
+          shape.lineTo(R_ROOT * Math.cos(a1), R_ROOT * Math.sin(a1));
+          shape.lineTo(R_OUT  * Math.cos(a2), R_OUT  * Math.sin(a2));
+          shape.lineTo(R_OUT  * Math.cos(a3), R_OUT  * Math.sin(a3));
+          shape.lineTo(R_ROOT * Math.cos(a4), R_ROOT * Math.sin(a4));
+          shape.lineTo(R_ROOT * Math.cos(aNext), R_ROOT * Math.sin(aNext));
+        }
+
+        shape.lineTo(R_HUB * Math.cos(aEnd), R_HUB * Math.sin(aEnd));
+        shape.absarc(0, 0, R_HUB, aEnd, aStart + Math.PI * 2, false);
+        shape.closePath();
+
+        const bore = new THREE.Path();
+        bore.absarc(0, 0, 0.4375, 0, Math.PI * 2, true);
+        shape.holes.push(bore);
+
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.50, bevelEnabled: false });
+        geo.translate(0, 0, -0.25);
+        const mesh = new THREE.Mesh(geo, matGear);
+        mesh.castShadow = true;
+        return mesh;
+      }
+
+      function createScissorArmPair(isEast, isUpper) {
+        const grp = new THREE.Group();
+        const dir = isEast ? 1 : -1;
+
+        [-2.02, 2.02].forEach(az => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(L_ARM + 1.50, 1.50, 0.625), matAlum);
+          arm.position.set(dir * (L_ARM * 0.5), 0, az);
+          arm.castShadow = true;
+          arm.receiveShadow = true;
+          grp.add(arm);
+
+          const gz = az > 0 ? 1.44 : -1.44;
+          const gear = createDP6GearSector(isEast, isUpper);
+          gear.position.set(0, 0, gz);
+          grp.add(gear);
+
+          const tang = new THREE.Mesh(new THREE.BoxGeometry(3.60, 1.38, 0.50), matGear);
+          tang.position.set(dir * 2.55, 0, gz);
+          tang.castShadow = true;
+          grp.add(tang);
+
+          [1.65, 3.45].forEach(bx => {
+            const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.25, 6), matPinHi);
+            bolt.rotation.x = Math.PI / 2;
+            bolt.position.set(dir * bx, 0.34, (az + gz) * 0.5);
+            grp.add(bolt);
+
+            const dowel = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 1.18, 12), matSteel);
+            dowel.rotation.x = Math.PI / 2;
+            dowel.position.set(dir * bx, -0.34, (az + gz) * 0.5);
+            grp.add(dowel);
+          });
+        });
+
+        const brace = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 3.42), matAlumDark);
+        brace.position.set(dir * (L_ARM * 0.5), 0, 0);
+        brace.castShadow = true;
+        grp.add(brace);
+
+        scissorGroup.add(grp);
+        return grp;
+      }
+
+      const armBotE = createScissorArmPair(true,  false);
+      const armBotW = createScissorArmPair(false, false);
+      const armTopE = createScissorArmPair(true,  true);
+      const armTopW = createScissorArmPair(false, true);
+
+      function makeElbowShaft(isEast) {
+        const g = new THREE.Group();
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 7.6, 18), matPinHi);
+        sh.rotation.x = Math.PI / 2;
+        g.add(sh);
+        const dirIn = isEast ? -1 : 1;
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.36, 16), matAlumDark);
+        hub.rotation.x = Math.PI / 2;
+        g.add(hub);
+        [-0.50, 0.50].forEach(ez => {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(ELBOW_CLEVIS_IN + 0.75, 1.25, 0.28), matGimbal);
+          ear.position.set(dirIn * (ELBOW_CLEVIS_IN * 0.5 + 0.12), 0, ez);
+          ear.castShadow = true;
+          g.add(ear);
+        });
+        scissorGroup.add(g);
+        return g;
+      }
+      const elbowShaftE = makeElbowShaft(true);
+      const elbowShaftW = makeElbowShaft(false);
+
+      function createLP38Rig(barrelLen) {
+        const grp = new THREE.Group();
+        scene.add(grp);
+
+        // 1. REAL LP38 REAR MOUNTING EYE (30 mm OD × 16 mm thick, bore along local Z = M10 pin axis)
+        const rearEye = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.63, 18), matSteel);
+        rearEye.rotation.x = Math.PI / 2;
+        grp.add(rearEye);
+        const rearBush = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.70, 14), matBronze);
+        rearBush.rotation.x = Math.PI / 2;
+        grp.add(rearBush);
+        const rearPin = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 1.75, 14), matPinHi);
+        rearPin.rotation.x = Math.PI / 2;
+        grp.add(rearPin);
+        const rearNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.46, 0.95, 18), matActMotor);
+        rearNeck.position.y = 0.98;
+        grp.add(rearNeck);
+
+        // 2. Ø38 mm MOTOR HOUSING, IP67 CABLE GLAND, Ø33 mm BARREL & WIPER SEAL
+        const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 18), matActMotor);
+        motor.position.y = 1.45 + 2.2;
+        motor.castShadow = true;
+        grp.add(motor);
+        const gland = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.75, 10), matRubber);
+        gland.rotation.z = Math.PI / 2;
+        gland.position.set(0.85, 2.2, 0);
+        grp.add(gland);
+        const bLen = Math.max(2.0, barrelLen - 5.85);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, bLen, 18), matActBody);
+        barrel.position.y = 5.85 + bLen * 0.5;
+        barrel.castShadow = true;
+        grp.add(barrel);
+        const wiper = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.70, 0.45, 18), matBronze);
+        wiper.position.y = barrelLen;
+        grp.add(wiper);
+
+        // 3. Ø22 mm 316 SS PISTON ROD
+        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 1.0, 16), matRod);
+        rod.castShadow = true;
+        grp.add(rod);
+
+        // 4. REAL LP38 FRONT ROD-END TANG (16 mm thick × 28 mm wide machined tang + M10 pin at y = L)
+        const frontTip = new THREE.Group();
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.45, 0.36, 16), matSteel);
+        collar.position.y = -0.92;
+        frontTip.add(collar);
+        const tangStem = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.80, 0.63), matSteel);
+        tangStem.position.y = -0.40;
+        frontTip.add(tangStem);
+        const frontEye = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.63, 18), matSteel);
+        frontEye.rotation.x = Math.PI / 2;
+        frontTip.add(frontEye);
+        const frontBush = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.70, 14), matBronze);
+        frontBush.rotation.x = Math.PI / 2;
+        frontTip.add(frontBush);
+        const frontPin = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 1.75, 14), matPinHi);
+        frontPin.rotation.x = Math.PI / 2;
+        frontTip.add(frontPin);
+        grp.add(frontTip);
+
+        return { grp, rod, frontTip, barrelLen };
+      }
+
+      const _actX = new THREE.Vector3();
+      const _actY = new THREE.Vector3();
+      const _actZ = new THREE.Vector3();
+      const _actM = new THREE.Matrix4();
+
+      function updateLP38(rig, pA, pB, pinAxisWorld) {
+        _actY.subVectors(pB, pA);
+        const L = _actY.length();
+        _actY.normalize();
+
+        _actZ.copy(pinAxisWorld);
+        _actX.crossVectors(_actY, _actZ);
+        if (_actX.lengthSq() < 1e-6) _actX.set(1, 0, 0);
+        _actX.normalize();
+        _actZ.crossVectors(_actX, _actY).normalize();
+        _actM.makeBasis(_actX, _actY, _actZ);
+
+        rig.grp.position.copy(pA);
+        rig.grp.quaternion.setFromRotationMatrix(_actM);
+
+        const rodStart = rig.barrelLen - 0.5;
+        const rodEnd   = Math.max(rodStart + 0.4, L - 0.92);
+        const rLen = rodEnd - rodStart;
+        rig.rod.scale.set(1, rLen, 1);
+        rig.rod.position.set(0, rodStart + rLen * 0.5, 0);
+        rig.frontTip.position.set(0, L, 0);
+        return L;
+      }
+
+      const liftActRig  = createLP38Rig(17.5); // LP38-300 (elbow-to-elbow E-W)
+      const rollActRig  = createLP38Rig(14.0); // LP38-200 (Roll: South Pitch-spine crank -> West upper truss)
+      const pitchActRig = createLP38Rig(12.2); // LP38-150 (Pitch: North top-yoke clevis -> North Pitch spine)
+
+      const springMeshes = [-3.45, 3.45].map(() => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 1.0, 14), matSpring);
+        m.rotation.z = Math.PI / 2;
+        scissorGroup.add(m);
+        return m;
+      });
+
+      // =========================================================================
+      // TOP YOKE + CO-PLANAR GIMBAL (PITCH-INNER AROUND X, ROLL-OUTER AROUND Y)
+      // =========================================================================
+      const topYokeGroup = new THREE.Group();
+      scene.add(topYokeGroup);
+
+      // Stepped Top Yoke Side Plates (Y = ±2.65") + Top Bridge Plate
+      [-2.65, 2.65].forEach(y => {
+        addEngBox(topYokeGroup, 0.0, y, 0.25, 7.6, 0.375, 2.40, matHousing);
+        addEngBox(topYokeGroup, 0.0, y, 1.75, 3.8, 0.375, 0.90, matHousing);
+      });
+      addEngBox(topYokeGroup, 0.0, 0.0, 2.25, 3.80, 5.68, 0.375, matHousing);
+
+      // Twin Symmetric Pitch Saddle Ears at X = ±1.60" (straddling the gimbal cross-block!)
+      [-1.60, 1.60].forEach(x => addEngBox(topYokeGroup, x, 0.0, GIMBAL_OFF - 0.55, 0.45, 1.75, 2.45, matGimbal));
+
+      // Continuous Keyed 3/4" Pitch Through-Shaft along X at Z = GIMBAL_OFF (4.10")
+      const pitchShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 4.6, 18), matPinHi);
+      pitchShaft.rotation.z = Math.PI / 2;
+      pitchShaft.position.copy(toThree(0, 0, GIMBAL_OFF));
+      topYokeGroup.add(pitchShaft);
+
+      // Fixed North Pitch Actuator Twin-Ear U-Clevis on North outer face of Top Yoke: (0, +3.15", Z_yoke = +1.20")
+      [-0.50, 0.50].forEach(ox => addEngBox(topYokeGroup, ox, 3.15, 1.20, 0.28, 1.25, 1.35, matGimbal));
+
+      // INNER AXIS: Pitch Group (rotates around X = Three.js X, centered at Z = GIMBAL_OFF)
+      const pitchGroup = new THREE.Group();
+      pitchGroup.position.copy(toThree(0, 0, GIMBAL_OFF));
+      topYokeGroup.add(pitchGroup);
+
+      // Co-Planar Gimbal Cross-Block + TWO SEPARATE Bolted Flanged 3/4" Roll Stub Trunnions (North +Y / South -Y)
+      addEngBox(pitchGroup, 0.0, 0.0, 0.0, 2.30, 2.15, 1.75, matGimbal);
+      [-1, 1].forEach(sy => {
+        const flange = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.28, 18), matSteel);
+        flange.rotation.x = Math.PI / 2;
+        flange.position.copy(toThree(0, sy * 1.21, 0));
+        pitchGroup.add(flange);
+        [0, 1, 2, 3].forEach(bi => {
+          const ba = (bi * Math.PI / 2) + Math.PI / 4;
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.36, 6), matActMotor);
+          b.rotation.x = Math.PI / 2;
+          b.position.copy(toThree(Math.cos(ba) * 0.56, sy * 1.26, Math.sin(ba) * 0.56));
+          pitchGroup.add(b);
+        });
+        const stub = new THREE.Mesh(new THREE.CylinderGeometry(0.375, 0.375, 1.65, 18), matPinHi);
+        stub.rotation.x = Math.PI / 2;
+        stub.position.copy(toThree(0, sy * 2.15, 0));
+        pitchGroup.add(stub);
+      });
+
+      // COMPACT SYMMETRIC CENTERLINE PITCH SPINE (X = 0, Y = -7.60" to +19.50", Z_rel = -1.65")
+      // Zero E-W cantilever! Rides strictly under the Roll axis (X = 0) with +1.36" clearance at ±42° Roll!
+      addEngBox(pitchGroup, 0.0,  0.00, -1.00, 1.50, 1.60, 1.30, matGimbal);              // Central vertical neck
+      addEngBox(pitchGroup, 0.0,  5.95, -1.65, 1.50, 28.40, 1.25, matAlumDark);           // Straight 1.5"×1.25" spine
+      addTriGusset(pitchGroup, 0.0,  0.80, -1.02, 0,  1, 3.2, 1.0, 0.375, matGusset);     // North root gusset
+      addTriGusset(pitchGroup, 0.0, -0.80, -1.02, 0, -1, 3.2, 1.0, 0.375, matGusset);     // South root gusset
+
+      // North Pitch Actuator Twin-Ear U-Clevis at (X = 0, Y = +19.50", Z_rel = -0.80", pin along X)
+      [-0.50, 0.50].forEach(ox => addEngBox(pitchGroup, ox, 19.50, -0.80, 0.28, 1.25, 1.35, matGimbal));
+
+      // South Roll Actuator Drop-Crank + Twin-Ear U-Clevis at (X = 0, Y = -7.60", Z_rel = -3.60", pin along Y)
+      addEngBox(pitchGroup, 0.0, -7.60, -2.65, 1.50, 1.40, 1.85, matAlumDark);
+      [-0.50, 0.50].forEach(oy => addEngBox(pitchGroup, 0.0, -7.60 + oy, -3.60, 1.35, 0.28, 1.25, matGimbal));
+
+      // OUTER AXIS: Roll Group (rotates around Y = Three.js Z, co-planar at Z_rel = 0!)
+      const rollGroup = new THREE.Group();
+      pitchGroup.add(rollGroup);
+
+      // Upper Welded Ladder Truss (86.0" E-W × 42.8" N-S)
+      const upperFrameGroup = new THREE.Group();
+      rollGroup.add(upperFrameGroup);
+
+      // Twin bolted 1/2" Roll Pillow Blocks seated under Y = ±2.35" E-W cross-bars
+      [-2.35, 2.35].forEach(py => {
+        addEngBox(upperFrameGroup, 0.0, py, 0.35, 3.8, 0.55, 1.4, matGimbal);
+      });
+
+      // Outer Perimeter Rails (land directly under 590W aluminum frame lip)
+      addEngBox(upperFrameGroup,   0.0,  21.4, TRUSS_OFF, 86.0, 1.0, 1.0, matAlum);
+      addEngBox(upperFrameGroup,   0.0, -21.4, TRUSS_OFF, 86.0, 1.0, 1.0, matAlum);
+      addEngBox(upperFrameGroup,  42.5,   0.0, TRUSS_OFF,  1.0, 41.8, 1.0, matAlum);
+      addEngBox(upperFrameGroup, -42.5,   0.0, TRUSS_OFF,  1.0, 41.8, 1.0, matAlum);
+
+      // E-W Cross-Bars: Gimbal saddle bars (Y = ±2.35"), Roll-actuator rail (Y = -7.60"), Lock rails (Y = ±16.5")
+      [-LOCK_Y, -7.60, -2.35, 2.35, LOCK_Y].forEach(y => {
+        addEngBox(upperFrameGroup, 0.0, y, TRUSS_OFF, 84.0, 1.0, 1.0, matAlum);
+      });
+      // N-S Ribs tying the ladder frame together
+      [-LOCK_X, -19.50, -6.0, 6.0, 19.50, LOCK_X].forEach(x => {
+        addEngBox(upperFrameGroup, x, 0.0, TRUSS_OFF, 1.0, 41.8, 1.0, matAlum);
+      });
+
+      // Direct-to-Truss Roll Actuator Twin-Ear U-Clevis at (X = -19.50", Y = -7.60", Z_rel = 0.0", pin along Y)
+      addEngBox(upperFrameGroup, -19.50, -7.60, 0.72, 1.55, 1.40, 0.36, matAlumDark);
+      [-0.50, 0.50].forEach(oy => addEngBox(upperFrameGroup, -19.50, -7.60 + oy, 0.08, 1.25, 0.28, 1.35, matGimbal));
+
+      // 4× Bored Gold Upper-Truss Shoot-Bolt Lock Tabs (at X = ±32.0", Y = ±16.5", pin at Z = LOCK_PIN_Z)
+      const tabPinZRel = LOCK_PIN_Z - Z_GIMB_STOW; // -2.18"
+      const tabH = (TRUSS_OFF - 0.50) - (tabPinZRel - 0.85);
+      const tabMidZ = (TRUSS_OFF - 0.50) - tabH * 0.5;
+      [-LOCK_X, LOCK_X].forEach(lx => {
+        [-LOCK_Y, LOCK_Y].forEach(ly => {
+          addEngBox(upperFrameGroup, lx, ly, tabMidZ, 0.65, 1.5, tabH, matGoldTab);
+          const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.72, 14), matActMotor);
+          bore.rotation.z = Math.PI / 2;
+          bore.position.copy(toThree(lx, ly, tabPinZRel));
+          upperFrameGroup.add(bore);
+        });
+      });
+
+      // 590W Transverse Solar Panel (89.7" E-W × 44.6" N-S × 1.38" thick)
+      const panelGroup = new THREE.Group();
+      rollGroup.add(panelGroup);
+      const panelBox = new THREE.Mesh(
+        new THREE.BoxGeometry(PANEL_WID_X, PANEL_THK, PANEL_DEP_Y),
+        [matPanelFrame, matPanelFrame, matSolarFace, matPanelFrame, matPanelFrame, matPanelFrame]
+      );
+      panelBox.position.copy(toThree(0, 0, PANEL_BOT_OFF + PANEL_THK * 0.5));
+      panelBox.castShadow = true;
+      panelBox.receiveShadow = true;
+      panelGroup.add(panelBox);
+
+      const sunOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(4.2, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfde047 })
+      );
+      scene.add(sunOrb);
+
+      // =========================================================================
+      // 6. STATE, SOLAR EPHEMERIS & UI BINDINGS
+      // =========================================================================
+      const state = {
+        mode: "auto",
+        solarHour: 10.5,
+        playSpeed: 1.0,
+        windMph: 10,
+        manPitch: 0.0,
+        manRoll: 0.0,
+        manAlpha: 26.0,
+        curPitch: 0.0,
+        curRoll: 0.0,
+        curAlpha: 26.0,
+        lockProgress: 0.0,
+        wsMode: 0
+      };
+
+      function getSunAngles(hour) {
+        const haDeg = (hour - 13.0) * 15.0;
+        const ha = haDeg * Math.PI / 180;
+        const lat = 43.6 * Math.PI / 180;
+        const dec = 23.44 * Math.PI / 180;
+        const sinAlt = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(ha);
+        const alt = Math.asin(Math.max(0.05, Math.min(1, sinAlt)));
+        const cosAz = (Math.sin(dec) - Math.sin(lat) * sinAlt) / (Math.cos(lat) * Math.cos(alt));
+        let az = Math.acos(Math.max(-1, Math.min(1, cosAz)));
+        if (haDeg > 0) az = 2 * Math.PI - az;
+
+        const sx = Math.cos(alt) * Math.sin(az);
+        const sy = Math.cos(alt) * Math.cos(az);
+        const sz = Math.sin(alt);
+
+        const reqRoll  = Math.max(-42, Math.min(42, Math.atan2(sx, sz) * 180 / Math.PI));
+        const reqPitch = Math.max(-36, Math.min(36, -Math.atan2(sy, sz) * 180 / Math.PI));
+        return { reqPitch, reqRoll, sx, sy, sz };
+      }
+
+      const modeBtns = {
+        auto: document.getElementById("btnAuto"),
+        stow: document.getElementById("btnStow"),
+        play: document.getElementById("btnPlay"),
+        manual: document.getElementById("btnManual")
+      };
+      function setMode(m) {
+        state.mode = m;
+        Object.entries(modeBtns).forEach(([k, btn]) => {
+          btn.className = (k === m)
+            ? "p-2 rounded-lg text-xs font-semibold bg-sky-600 text-white shadow hover:bg-sky-500 transition"
+            : "p-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700 hover:bg-slate-700 transition";
+        });
+      }
+      modeBtns.auto.addEventListener("click", () => setMode("auto"));
+      modeBtns.stow.addEventListener("click", () => setMode("stow"));
+      modeBtns.play.addEventListener("click", () => setMode("play"));
+      modeBtns.manual.addEventListener("click", () => {
+        setMode("manual");
+        document.getElementById("sliderPitch").value = state.curPitch.toFixed(1);
+        document.getElementById("sliderRoll").value  = state.curRoll.toFixed(1);
+        document.getElementById("sliderAlpha").value = state.curAlpha.toFixed(1);
+        state.manPitch = state.curPitch;
+        state.manRoll  = state.curRoll;
+        state.manAlpha = state.curAlpha;
+      });
+
+      const sliderTime  = document.getElementById("sliderTime");
+      const sliderWind  = document.getElementById("sliderWind");
+      const sliderPitch = document.getElementById("sliderPitch");
+      const sliderRoll  = document.getElementById("sliderRoll");
+      const sliderAlpha = document.getElementById("sliderAlpha");
+
+      sliderTime.addEventListener("input", () => {
+        state.solarHour = parseFloat(sliderTime.value);
+        if (state.mode === "stow" || state.mode === "manual") setMode("auto");
+      });
+      sliderWind.addEventListener("input", () => { state.windMph = parseInt(sliderWind.value, 10); });
+      [sliderPitch, sliderRoll, sliderAlpha].forEach(el => {
+        el.addEventListener("input", () => {
+          if (state.mode !== "manual") setMode("manual");
+          state.manPitch = parseFloat(sliderPitch.value);
+          state.manRoll  = parseFloat(sliderRoll.value);
+          state.manAlpha = parseFloat(sliderAlpha.value);
+        });
+      });
+      document.getElementById("btnZeroMan").addEventListener("click", () => {
+        setMode("manual");
+        state.manPitch = 0; state.manRoll = 0; state.manAlpha = ALPHA_MIN;
+        sliderPitch.value = 0; sliderRoll.value = 0; sliderAlpha.value = ALPHA_MIN;
+      });
+
+      document.querySelectorAll(".speed-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.playSpeed = parseFloat(btn.dataset.speed);
+          document.querySelectorAll(".speed-btn").forEach(b => {
+            b.className = "speed-btn px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700";
+          });
+          btn.className = "speed-btn px-2 py-0.5 rounded bg-sky-600 text-white border border-sky-500";
+        });
+      });
+
+      function wireToggle(id, targetObj, label) {
+        const btn = document.getElementById(id);
+        btn.addEventListener("click", () => {
+          targetObj.visible = !targetObj.visible;
+          btn.textContent = `${label}: ${targetObj.visible ? "ON" : "OFF"}`;
+          btn.className = targetObj.visible
+            ? "p-1.5 rounded-lg bg-sky-600/20 text-sky-300 border border-sky-500/40 font-medium" + (id === "togRoof" ? " col-span-2" : "")
+            : "p-1.5 rounded-lg bg-slate-800 text-slate-400 border border-slate-700 font-medium" + (id === "togRoof" ? " col-span-2" : "");
+        });
+      }
+      wireToggle("togPanel", panelGroup, "590W Panel");
+      wireToggle("togUpper", upperFrameGroup, "Upper Frame");
+      wireToggle("togLower", lowerFrameGroup, "Lower Frame");
+      wireToggle("togRoof",  roofGroup, "RV Roof Deck");
+
+      const btnWS = document.getElementById("togWS");
+      btnWS.addEventListener("click", () => {
+        state.wsMode = (state.wsMode + 1) % 3;
+        if (state.wsMode === 0) {
+          windscreenGroup.visible = true; matHDPE.transparent = false; matHDPE.opacity = 1.0;
+          btnWS.textContent = "Windscreen: Solid";
+        } else if (state.wsMode === 1) {
+          windscreenGroup.visible = true; matHDPE.transparent = true; matHDPE.opacity = 0.28;
+          btnWS.textContent = "Windscreen: X-Ray";
+        } else {
+          windscreenGroup.visible = false; btnWS.textContent = "Windscreen: OFF";
+        }
+      });
+
+      const CAM_PRESETS = {
+        iso:       { pos: [78, 52, 86],   tgt: [0, 14, 0] },
+        side:      { pos: [112, 16, 4],   tgt: [0, 11, 0] },
+        scissor:   { pos: [2, 12, 22],    tgt: [0, 6.5, 0] },
+        gimbal:    { pos: [-26, 22, 34],  tgt: [-4, 17, 0] },
+        lock:      { pos: [20, 20, 44],   tgt: [18, 6.8, 8] },
+        underside: { pos: [35, -36, 42],  tgt: [0, 12, 0] }
+      };
+      document.querySelectorAll(".cam-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const p = CAM_PRESETS[btn.dataset.cam];
+          if (!p) return;
+          camera.position.set(...p.pos);
+          controls.target.set(...p.tgt);
+          controls.update();
+        });
+      });
+
+      // =========================================================================
+      // 7. ANIMATION LOOP
+      // =========================================================================
+      let lastT = performance.now();
+      const vTmpA = new THREE.Vector3();
+      const vTmpB = new THREE.Vector3();
+      const pinAxisX = new THREE.Vector3(1, 0, 0);
+      const pinAxisZ = new THREE.Vector3(0, 0, 1);
+      const pinAxisRoll = new THREE.Vector3();
+
+      function formatHour(h) {
+        const hrs = Math.floor(h);
+        const mins = Math.round((h - hrs) * 60);
+        const ampm = hrs >= 12 ? "PM" : "AM";
+        const h12 = ((hrs + 11) % 12) + 1;
+        return `${h12}:${String(mins).padStart(2, "0")} ${ampm}`;
+      }
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+
+        if (state.mode === "play") {
+          state.solarHour += dt * 0.45 * state.playSpeed;
+          if (state.solarHour > 19.0) state.solarHour = 6.0;
+          sliderTime.value = state.solarHour.toFixed(2);
+        }
+
+        const sun = getSunAngles(state.solarHour);
+        sunOrb.position.copy(toThree(sun.sx * 135, sun.sy * 135, Math.max(12, sun.sz * 135)));
+        sunLight.position.copy(sunOrb.position);
+
+        const windAutoStow = state.windMph >= 35;
+        const wantStow = state.mode === "stow" || windAutoStow;
+
+        let tgtPitch = 0, tgtRoll = 0, tgtAlpha = 20.0;
+        if (wantStow) {
+          tgtPitch = 0; tgtRoll = 0;
+          const isLevel = Math.hypot(state.curPitch, state.curRoll) < 0.8;
+          tgtAlpha = isLevel ? ALPHA_MIN : Math.max(state.curAlpha, 22.0);
+        } else if (state.mode === "manual") {
+          tgtPitch = state.manPitch;
+          tgtRoll  = state.manRoll;
+          tgtAlpha = state.manAlpha;
+        } else {
+          tgtPitch = sun.reqPitch;
+          tgtRoll  = sun.reqRoll;
+          tgtAlpha = 14.0;
+        }
+
+        const solved = solveSafePose(tgtPitch, tgtRoll, tgtAlpha, wantStow);
+
+        const atFlatStow = wantStow && Math.hypot(state.curPitch, state.curRoll) < 0.25 && Math.abs(state.curAlpha - ALPHA_MIN) < 0.15;
+        if (atFlatStow) {
+          state.lockProgress = Math.min(1.0, state.lockProgress + dt * 2.2);
+        } else {
+          state.lockProgress = Math.max(0.0, state.lockProgress - dt * 2.8);
+        }
+
+        if (state.lockProgress < 0.02 || wantStow) {
+          const k = Math.min(1, dt * 5.0);
+          state.curPitch += (solved.pitch - state.curPitch) * k;
+          state.curRoll  += (solved.roll  - state.curRoll)  * k;
+          state.curAlpha += (solved.alpha - state.curAlpha) * k;
+        }
+
+        // Update East-West Diamond Scissor Kinematics
+        const aRad = state.curAlpha * Math.PI / 180;
+        const dxArm = L_ARM * Math.cos(aRad);
+        const dzArm = L_ARM * Math.sin(aRad);
+        const zElbow = Z_BOT + dzArm;
+        const zTop   = Z_BOT + 2 * dzArm;
+        const xElbow = PIVOT_HALF_X + dxArm;
+
+        armBotE.position.copy(toThree( PIVOT_HALF_X, 0, Z_BOT));
+        armBotE.rotation.z =  aRad;
+        armBotW.position.copy(toThree(-PIVOT_HALF_X, 0, Z_BOT));
+        armBotW.rotation.z = -aRad;
+
+        armTopE.position.copy(toThree( PIVOT_HALF_X, 0, zTop));
+        armTopE.rotation.z = -aRad;
+        armTopW.position.copy(toThree(-PIVOT_HALF_X, 0, zTop));
+        armTopW.rotation.z =  aRad;
+
+        elbowShaftE.position.copy(toThree( xElbow, 0, zElbow));
+        elbowShaftW.position.copy(toThree(-xElbow, 0, zElbow));
+
+        // Update Lift Actuator (LP38-300) & Twin Lost-Motion Drawbar Springs
+        const pLiftW = toThree(-(xElbow - ELBOW_CLEVIS_IN), 0, zElbow);
+        const pLiftE = toThree( (xElbow - ELBOW_CLEVIS_IN), 0, zElbow);
+        const liftLen = updateLP38(liftActRig, pLiftW, pLiftE, pinAxisZ);
+
+        const springSpan = Math.max(10.0, 2 * xElbow - 1.2);
+        springMeshes.forEach((sm, idx) => {
+          const sy = idx === 0 ? -3.45 : 3.45;
+          sm.scale.set(1, springSpan, 1);
+          sm.position.copy(toThree(0, sy, zElbow));
+          sm.material.color.setHex(state.curAlpha < 29.0 ? 0x10b981 : 0x475569);
+        });
+
+        // Update Top Yoke, Pitch-Inner / Roll-Outer Co-Planar Gimbal
+        topYokeGroup.position.copy(toThree(0, 0, zTop));
+        pitchGroup.rotation.x =  state.curPitch * Math.PI / 180;
+        rollGroup.rotation.z  = -state.curRoll  * Math.PI / 180;
+        topYokeGroup.updateMatrixWorld(true);
+
+        // Pitch Actuator (LP38-150): North Top-Yoke Clevis -> North Centerline Pitch Spine (15.25"-18.96")
+        vTmpA.copy(toThree(0.00,  3.15, zTop + 1.20));
+        vTmpB.copy(toThree(0.00, 19.50, -0.80)).applyMatrix4(pitchGroup.matrixWorld);
+        const pitchLen = updateLP38(pitchActRig, vTmpA, vTmpB, pinAxisX);
+
+        // Roll Actuator (LP38-200): South Pitch-Spine Drop-Crank -> Direct to West Upper Truss (17.30"-22.07")
+        vTmpA.copy(toThree(  0.00, -7.60, -3.60)).applyMatrix4(pitchGroup.matrixWorld);
+        vTmpB.copy(toThree(-19.50, -7.60,  0.00)).applyMatrix4(rollGroup.matrixWorld);
+        pinAxisRoll.set(0, 0, 1).transformDirection(pitchGroup.matrixWorld);
+        const rollLen = updateLP38(rollActRig, vTmpA, vTmpB, pinAxisRoll);
+
+        // Update 64"×33" Stow Lock with 2-Pin Articulated Dogbone Links
+        const theta = (state.lockProgress * 2.0 - 1.0) * BC_THETA_MAX;
+        const sinT = Math.sin(theta), cosT = Math.cos(theta);
+        const strokeX = BC_ARM_R * sinT;
+        southBellcrank.rotation.y = theta;
+        northBellcrank.rotation.y = theta;
+
+        southLockCarriage.position.set( strokeX, 0, 0);
+        northLockCarriage.position.set(-strokeX, 0, 0);
+        nsTransferCarriage.position.set(0, 0, -BC_ARM_R * sinT);
+
+        orientDogbone(dbSouthEW,
+          { x: BC_PIVOT_X + BC_ARM_R * sinT, y: -BC_PIVOT_Y - BC_ARM_R * cosT },
+          { x: BC_PIVOT_X + strokeX,         y: -LOCK_Y }
+        );
+        orientDogbone(dbSouthNS,
+          { x: BC_PIVOT_X + BC_ARM_R * cosT, y: -BC_PIVOT_Y + BC_ARM_R * sinT },
+          { x: XFER_X,                       y: -BC_PIVOT_Y + BC_ARM_R * sinT }
+        );
+        orientDogbone(dbNorthEW,
+          { x: BC_PIVOT_X - BC_ARM_R * sinT, y:  BC_PIVOT_Y + BC_ARM_R * cosT },
+          { x: BC_PIVOT_X - strokeX,         y:  LOCK_Y }
+        );
+        orientDogbone(dbNorthNS,
+          { x: BC_PIVOT_X + BC_ARM_R * cosT, y:  BC_PIVOT_Y + BC_ARM_R * sinT },
+          { x: XFER_X,                       y:  BC_PIVOT_Y + BC_ARM_R * sinT }
+        );
+
+        const locked = state.lockProgress > 0.96;
+        proxLedMeshes.forEach(m => {
+          m.color.setHex(locked ? 0x10b981 : 0x475569);
+          m.emissive.setHex(locked ? 0x10b981 : 0x000000);
+        });
+
+        // Update HUD Telemetry
+        const liveClr = evaluateClearance(state.curPitch, state.curRoll, state.curAlpha);
+        document.getElementById("valTime").textContent = formatHour(state.solarHour);
+        document.getElementById("valWind").textContent = `${state.windMph} mph`;
+        document.getElementById("valWind").className = windAutoStow
+          ? "mono text-rose-400 font-semibold" : "mono text-emerald-300 font-semibold";
+        document.getElementById("valManPitch").textContent = `${state.manPitch.toFixed(1)}°`;
+        document.getElementById("valManRoll").textContent  = `${state.manRoll.toFixed(1)}°`;
+        document.getElementById("valManAlpha").textContent = `${state.manAlpha.toFixed(1)}°`;
+
+        const badge = document.getElementById("statusBadge");
+        if (windAutoStow) {
+          badge.textContent = "WIND AUTO-STOW";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40";
+        } else if (locked) {
+          badge.textContent = "STOWED & LOCKED";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40";
+        } else {
+          badge.textContent = state.mode === "manual" ? "MANUAL" : "TRACKING";
+          badge.className = "px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+        }
+
+        const zGimb = zTop + GIMBAL_OFF;
+        document.getElementById("valAngles").textContent = `${state.curPitch.toFixed(1)}° / ${state.curRoll.toFixed(1)}°`;
+        document.getElementById("valHeight").textContent = `${zGimb.toFixed(2)}" / ${(zGimb + PANEL_BOT_OFF + PANEL_THK).toFixed(1)}"`;
+        document.getElementById("valClear").textContent  = `${liveClr.minRoof.toFixed(1)}" / ${Math.max(0, liveClr.minTower).toFixed(1)}" / ${liveClr.minWS.toFixed(1)}"`;
+
+        const guardEl = document.getElementById("valGuard");
+        guardEl.textContent = solved.clamped ? "ROOF GUARD ACTIVE" : "ROOF GUARD OK";
+        guardEl.className = solved.clamped
+          ? "text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300"
+          : "text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300";
+
+        const pctLift  = Math.max(0, Math.min(100, ((liftLen  - LP300_MIN) / (LP300_MAX - LP300_MIN)) * 100));
+        const pctRoll  = Math.max(0, Math.min(100, ((rollLen  - LP200_MIN) / (LP200_MAX - LP200_MIN)) * 100));
+        const pctPitch = Math.max(0, Math.min(100, ((pitchLen - LP150_MIN) / (LP150_MAX - LP150_MIN)) * 100));
+
+        document.getElementById("valLift").textContent     = `${liftLen.toFixed(2)}" (${pctLift.toFixed(0)}%)`;
+        document.getElementById("barLift").style.width     = `${pctLift.toFixed(1)}%`;
+        document.getElementById("valRollAct").textContent  = `${rollLen.toFixed(2)}" (${pctRoll.toFixed(0)}%)`;
+        document.getElementById("barRollAct").style.width  = `${pctRoll.toFixed(1)}%`;
+        document.getElementById("valPitchAct").textContent = `${pitchLen.toFixed(2)}" (${pctPitch.toFixed(0)}%)`;
+        document.getElementById("barPitchAct").style.width = `${pctPitch.toFixed(1)}%`;
+
+        const spEl = document.getElementById("valSprings");
+        if (state.curAlpha < 29.0) {
+          spEl.textContent = "ENGAGED (<29°)";
+          spEl.className = "mono font-semibold text-emerald-300";
+        } else {
+          spEl.textContent = "LOST-MOTION IDLE";
+          spEl.className = "mono font-semibold text-slate-400";
+        }
+
+        const lockEl = document.getElementById("valLock");
+        if (locked) {
+          lockEl.textContent = "LOCKED (PROX 2/2)";
+          lockEl.className = "mono font-semibold text-emerald-300";
+        } else if (state.lockProgress > 0.05) {
+          lockEl.textContent = `MOVING ${(state.lockProgress * 100).toFixed(0)}%`;
+          lockEl.className = "mono font-semibold text-amber-300";
+        } else {
+          lockEl.textContent = "UNLOCKED (0/2)";
+          lockEl.className = "mono font-semibold text-slate-400";
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+      }
+
+      function onResize() {
+        const w = viewport.clientWidth;
+        const h = viewport.clientHeight;
+        if (w <= 0 || h <= 0) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      }
+      window.addEventListener("resize", onResize);
+
+      window.onload = function () {
+        onResize();
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>
